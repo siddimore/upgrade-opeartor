@@ -1,0 +1,62 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: ledgercodeupgrade-worker
+spec:
+  pollingInterval: 30
+  maxReplicaCount: 10
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTargetRef:
+    backoffLimit: 1
+    template:
+      metadata:
+        labels:
+          app.kubernetes.io/name: ledger-cu-operator
+          app.kubernetes.io/component: ledgercodeupgrade-worker
+      spec:
+        restartPolicy: Never
+        securityContext:
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        containers:
+          - name: ledgercodeupgrade-worker
+            image: ghcr.io/example/ledger-upgrade-worker:latest
+            imagePullPolicy: IfNotPresent
+            command:
+              - /bin/sh
+              - -c
+            args:
+              - >
+                echo "Replace the placeholder worker image and command in config/keda/scaledjob.yaml";
+                exit 1
+            env:
+              - name: LEDGER_UPGRADE_SERVICEBUS_CONNECTION_STRING
+                valueFrom:
+                  secretKeyRef:
+                    name: ledger-cu-operator-servicebus
+                    key: connection
+              - name: LEDGER_UPGRADE_SERVICEBUS_QUEUE_NAME
+                value: ledger-code-upgrades
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+              readOnlyRootFilesystem: true
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                cpu: 500m
+                memory: 256Mi
+  triggers:
+    - type: azure-servicebus
+      metadata:
+        queueName: ledger-code-upgrades
+        messageCount: "1"
+        activationMessageCount: "0"
+      authenticationRef:
+        name: ledgercodeupgrade-servicebus-auth

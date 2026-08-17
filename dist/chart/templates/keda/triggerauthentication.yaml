@@ -1,0 +1,17 @@
+{{- if .Values.keda.enabled }}
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ include "ledger-cu-operator.resourceName" (dict "suffix" "servicebus-auth" "context" .) }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/name: {{ include "ledger-cu-operator.name" . }}
+    helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  secretTargetRef:
+    - parameter: connection
+      name: {{ include "ledger-cu-operator.serviceBusSecretName" . }}
+      key: {{ .Values.serviceBus.secretKey }}
+{{- end }}

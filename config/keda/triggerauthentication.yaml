@@ -1,0 +1,9 @@
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: ledgercodeupgrade-servicebus-auth
+spec:
+  secretTargetRef:
+    - parameter: connection
+      name: ledger-cu-operator-servicebus
+      key: connection

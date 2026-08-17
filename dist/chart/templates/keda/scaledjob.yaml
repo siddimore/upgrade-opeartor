@@ -1,0 +1,57 @@
+{{- if .Values.keda.enabled }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: {{ include "ledger-cu-operator.resourceName" (dict "suffix" "ledgercodeupgrade-worker" "context" .) }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/name: {{ include "ledger-cu-operator.name" . }}
+    helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  pollingInterval: {{ .Values.keda.pollingInterval }}
+  maxReplicaCount: {{ .Values.keda.maxReplicaCount }}
+  successfulJobsHistoryLimit: {{ .Values.keda.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ .Values.keda.failedJobsHistoryLimit }}
+  jobTargetRef:
+    backoffLimit: {{ .Values.keda.worker.backoffLimit }}
+    template:
+      metadata:
+        labels:
+          app.kubernetes.io/name: {{ include "ledger-cu-operator.name" . }}
+          app.kubernetes.io/instance: {{ .Release.Name }}
+          app.kubernetes.io/component: ledgercodeupgrade-worker
+      spec:
+        restartPolicy: {{ .Values.keda.worker.restartPolicy }}
+        securityContext:
+          {{- toYaml .Values.keda.worker.podSecurityContext | nindent 10 }}
+        containers:
+        - name: ledgercodeupgrade-worker
+          image: "{{ required "keda.worker.image.repository is required when keda.enabled=true" .Values.keda.worker.image.repository }}:{{ .Values.keda.worker.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.keda.worker.image.pullPolicy }}
+          command:
+          {{- toYaml .Values.keda.worker.command | nindent 10 }}
+          args:
+          {{- toYaml .Values.keda.worker.args | nindent 10 }}
+          env:
+          - name: LEDGER_UPGRADE_SERVICEBUS_CONNECTION_STRING
+            valueFrom:
+              secretKeyRef:
+                name: {{ include "ledger-cu-operator.serviceBusSecretName" . }}
+                key: {{ .Values.serviceBus.secretKey }}
+          - name: LEDGER_UPGRADE_SERVICEBUS_QUEUE_NAME
+            value: {{ .Values.serviceBus.queueName | quote }}
+          resources:
+            {{- toYaml .Values.keda.worker.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.keda.worker.securityContext | nindent 12 }}
+  triggers:
+  - type: azure-servicebus
+    metadata:
+      queueName: {{ .Values.serviceBus.queueName | quote }}
+      messageCount: {{ .Values.keda.messageCount | quote }}
+      activationMessageCount: {{ .Values.keda.activationMessageCount | quote }}
+    authenticationRef:
+      name: {{ include "ledger-cu-operator.resourceName" (dict "suffix" "servicebus-auth" "context" .) }}
+{{- end }}

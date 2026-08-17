@@ -1,0 +1,45 @@
+apiVersion: rbac.authorization.k8s.io/v1
+{{- if .Values.rbac.namespaced }}
+kind: Role
+{{- else }}
+kind: ClusterRole
+{{- end }}
+metadata:
+{{- if .Values.rbac.namespaced }}
+  namespace: {{ .Release.Namespace }}
+{{- end }}
+  name: {{ include "ledger-cu-operator.resourceName" (dict "suffix" "manager-role" "context" $) }}
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - create
+  - get
+- apiGroups:
+  - apps.ledger.com
+  resources:
+  - ledgercodeupgrades
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - apps.ledger.com
+  resources:
+  - ledgercodeupgrades/finalizers
+  verbs:
+  - update
+- apiGroups:
+  - apps.ledger.com
+  resources:
+  - ledgercodeupgrades/status
+  verbs:
+  - get
+  - patch
+  - update
